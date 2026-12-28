@@ -132,6 +132,11 @@ function initialize() {
         onChatChanged({forceUpdate: true});
     });
 
+    eventSource.on('groupSelected', async function (...args) {
+        log('groupSelected');
+        updateMemberListButton();
+    });
+
     eventSource.on(eventTypes.CHARACTER_MESSAGE_RENDERED, async function (...args) {
         log(eventTypes.CHARACTER_MESSAGE_RENDERED, args);
         onChatChanged();
