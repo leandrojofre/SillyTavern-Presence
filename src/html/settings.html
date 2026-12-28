@@ -15,6 +15,15 @@
 				</label>
 
 				<label class="flex-container">
+					<input id="presence-hide-automatically" presence-setting="hideAutomatically" type="checkbox" />
+
+                    <div class="flex-container flex-column gap-0">
+                        <span>Automatically hide messages</span>
+                        <small>If disabled, you can still make presence hide messages using <code>/presenceHideChat</code></small>
+                    </div>
+				</label>
+
+				<label class="flex-container">
 					<input id="presence-see-last" presence-setting="seeLast" type="checkbox" />
 					<span>Characters always see the message they are replying to</span>
 				</label>

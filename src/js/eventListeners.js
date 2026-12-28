@@ -19,6 +19,7 @@ import { is_group_generating } from '/scripts/group-chats.js';
 
 export {
     initialize,
+    onGroupMemberDrafted,
 };
 
 async function onChatChanged({forceUpdate = false} = {}) {
@@ -81,17 +82,20 @@ function updateMemberListButton() {
 /**
  * @param {string} type Generation type
  * @param {number|string} charId
+ * @param {Object} [options]
+ * @param {string} [options.overrideId]
  * @returns {void}
  */
-function onGroupMemberDrafted(type, charId) {
+function onGroupMemberDrafted(type, charId, {overrideId = ''} = {}) {
     log('is_group_generating', is_group_generating)
-	if (!isActive() || !is_group_generating) return;
+
+	if (!isActive() || !(is_group_generating || overrideId)) return;
 
 	const { chat, characters, chatMetadata } = context();
 
 	const lastMessage = chat[chat.length - 1];
 	const isUserContinue = type === 'continue' && lastMessage.is_user;
-	const avatar = characters[charId].avatar || null;
+	const avatar = overrideId || characters[charId].avatar || null;
 
     if (
 		type == 'impersonate' ||
@@ -119,7 +123,7 @@ function onGroupMemberDrafted(type, charId) {
 
 function initialize() {
     eventSource.on(eventTypes.CHAT_CHANGED, async function (...args) {
-        log("CHAT_CHANGED", args);
+        log(eventTypes.CHAT_CHANGED, args);
 
         const [chatId] = args;
 
@@ -128,13 +132,18 @@ function initialize() {
         onChatChanged({forceUpdate: true});
     });
 
+    eventSource.on('groupSelected', async function (...args) {
+        log('groupSelected');
+        updateMemberListButton();
+    });
+
     eventSource.on(eventTypes.CHARACTER_MESSAGE_RENDERED, async function (...args) {
-        log("CHARACTER_MESSAGE_RENDERED", args);
+        log(eventTypes.CHARACTER_MESSAGE_RENDERED, args);
         onChatChanged();
     });
 
     eventSource.on(eventTypes.USER_MESSAGE_RENDERED, async function (...args) {
-        log("USER_MESSAGE_RENDERED", args);
+        log(eventTypes.USER_MESSAGE_RENDERED, args);
         onChatChanged();
     });
 
@@ -144,34 +153,38 @@ function initialize() {
     });
 
     eventSource.makeFirst(eventTypes.GENERATION_AFTER_COMMANDS, async function (...args) {
-        log("GENERATION_AFTER_COMMANDS", args);
+        log(eventTypes.GENERATION_AFTER_COMMANDS, args);
         lastGenType = args[0];
     });
 
     eventSource.makeFirst(eventTypes.GROUP_MEMBER_DRAFTED, function (...args) {
         log(eventTypes.GROUP_MEMBER_DRAFTED, args);
-        onGroupMemberDrafted(lastGenType, args[0]);
+
+        if (extensionSettings.hideAutomatically) onGroupMemberDrafted(lastGenType, args[0]);
+
         updateMemberListButton();
     });
 
     eventSource.makeFirst(eventTypes.MESSAGE_RECEIVED, function (...args) {
-        log("MESSAGE_RECEIVED", args);
+        log(eventTypes.MESSAGE_RECEIVED, args);
         onNewMessage(...args);
-        toggleVisibilityAllMessages(true);
+
+        if (extensionSettings.hideAutomatically) toggleVisibilityAllMessages(true);
     });
 
     eventSource.makeLast(eventTypes.MESSAGE_SENT, async function (...args) {
-        log("MESSAGE_SENT", args);
+        log(eventTypes.MESSAGE_SENT, args);
         onNewMessage(...args);
     });
 
     eventSource.makeFirst(eventTypes.GENERATION_STOPPED, function (...args) {
-        log("GENERATION_STOPPED", args);
-        toggleVisibilityAllMessages(true);
+        log(eventTypes.GENERATION_STOPPED, args);
+
+        if (extensionSettings.hideAutomatically) toggleVisibilityAllMessages(true);
     });
 
     eventSource.makeFirst(eventTypes.GROUP_WRAPPER_FINISHED, function (...args) {
-        log("GENERATION_STOPPED", args);
+        log(eventTypes.GROUP_WRAPPER_FINISHED, args);
         updateMemberListButton();
     });
 
@@ -181,7 +194,7 @@ function initialize() {
         eventSource.on(StatUsMaximus.global.EVENTS.THUMBNAIL_UPDATE, function (data) {
             log(StatUsMaximus.global.EVENTS.THUMBNAIL_UPDATE, data);
 
-            const {oldThumbnail, newThumbnail} = data;
+            const { oldThumbnail, newThumbnail } = data;
 
             $('#chat')
                 .find(`.presence_avatar[src^="${oldThumbnail}"]`)

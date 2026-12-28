@@ -20,6 +20,7 @@ declare namespace Presence {
 
     type ExtensionSettings = {
         enabled: boolean;
+        hideAutomatically: boolean;
         location: UILocationOption;
         seeLast: boolean;
         includeMuted: boolean;

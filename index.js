@@ -63,6 +63,7 @@ const extensionSettings = extension_settings[extensionName];
 /** @type {ExtensionSettings} */
 const defaultSettings = {
 	enabled: true,
+	hideAutomatically: true,
 	location: 'top',
 	seeLast: true,
 	includeMuted: false,
@@ -209,6 +210,7 @@ function isActive() {
 }
 
 /**
+ * Deletes all duplicates on an array, optionally accepts a filter.
  * @param {any[]} array
  * @param {(v: any) => boolean} [filter]
  */
@@ -282,11 +284,16 @@ export async function addPresenceTrackerToMessages(refresh = false) {
 
 	if (!isActive()) return;
 
+    /** @type {Map<string, StatUsMaximus.Status>} */
+    const statuses = new Map();
+    const statusesAll = Presence.getStatusAvatarMap({onlyEnabled: false});
 	const selector = '#chat .mes:not(.smallSysMes, [has_presence_tracker="true"])';
     const elements = $(selector).toArray();
 	const chat = context().chat;
     const members = getCurrentParticipants().members;
-    const statuses = Presence.getStatusAvatarMap();
+
+    for (const [avatar, status] of statusesAll)
+        if (status.enabled) statuses.set(avatar, status);
 
     for (const element of elements) {
         const mesId = $(element).attr('mesid');
@@ -314,7 +321,7 @@ export async function addPresenceTrackerToMessages(refresh = false) {
             }
 
             const memberIcon = await HTML_TEMPLATES.get('trackerChatMember', {clone: true});
-            const avatarImg = getAvatarImage(member, {statuses});
+            const avatarImg = getAvatarImage(member, {statuses: statusesAll});
             const title = statuses.has(member) ? statuses.get(member).name : member;
 
             memberIcon.data('member', member);
@@ -342,7 +349,7 @@ export async function addPresenceTrackerToMessages(refresh = false) {
  * @param {ChatMessageExtended} message
  * @param {Object} [options]
  * @param {string} [options.avatar] If provided, the avatar of the character for which the message's presence should be checked.
- * @param {string[]} [options.present]
+ * @param {string[]} [options.present] Used when the mode for `options.avatar` is set to `on_group_present` to filter presence by those characters being present as well.
  * @returns {boolean} Whether the message should be unhidden
  */
 function canToggleVisibility(message, {avatar = null, present = []} = {}) {
@@ -355,8 +362,8 @@ function canToggleVisibility(message, {avatar = null, present = []} = {}) {
     if (!avatar || universalPresent)
         return true;
 
-    const charModes = Presence.metadata('char_mode');
-    const presenceMode = charModes[avatar] || 'present';
+    const presenceModeMap = Presence.metadata('char_mode');
+    const presenceMode = presenceModeMap[avatar] || 'present';
 
     if (presenceMode === 'ignore')
         return true;
@@ -367,7 +374,10 @@ function canToggleVisibility(message, {avatar = null, present = []} = {}) {
         return true;
 
     if (presenceMode === 'on_group_present' && avatarPresent)
-        return messPresent.some(p => p !== avatar && present.includes(p));
+        return messPresent.length === 1 || messPresent.some(character =>
+            presenceModeMap[character] !== 'on_group_present' &&
+            present.includes(character)
+        );
 
 	return false;
 }
@@ -718,6 +728,7 @@ async function loadSettingsMenu() {
 
     $(`#${htmlPrefix}-enabled`).on('input', settingsBooleanButton);
 
+    $(`#${htmlPrefix}-hide-automatically`).on('input', settingsBooleanButton);
 	$(`#${htmlPrefix}-location`).on('change', settingsTextButton);
 	$(`#${htmlPrefix}-see-last`).on('input', settingsBooleanButton);
 	$(`#${htmlPrefix}-include-muted`).on('input', settingsBooleanButton);
@@ -730,6 +741,7 @@ async function loadSettingsMenu() {
     log('Settings menu created');
 
     $(`#${htmlPrefix}-enabled`).prop('checked', extensionSettings.enabled).trigger('input');
+    $(`#${htmlPrefix}-hide-automatically`).prop('checked', extensionSettings.hideAutomatically).trigger('input');
     $(`#${htmlPrefix}-location`).val(extensionSettings.location).trigger('change');
     $(`#${htmlPrefix}-see-last`).prop('checked', extensionSettings.seeLast).trigger('input');
     $(`#${htmlPrefix}-include-muted`).prop('checked', extensionSettings.includeMuted).trigger('input');

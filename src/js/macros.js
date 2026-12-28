@@ -44,7 +44,7 @@ function initialize() {
                 return member && member?.name ? member.name : null;
             });
 
-            const participantsFiltered = participants.filter(name => name !== null);
+            const participantsFiltered = participants.filter(name => name?.length);
 
             return participantsFiltered?.length ? participantsFiltered.join(', ') : '';
         },
