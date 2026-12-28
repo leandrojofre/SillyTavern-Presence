@@ -11,10 +11,12 @@ import {
     getUniqueArray,
     extensionSettings,
     htmlPrefix,
+    toggleVisibilityAllMessages,
 } from '../../index.js';
 
 import { commonEnumProviders } from '../../../../../slash-commands/SlashCommandCommonEnumsProvider.js';
-import { stringToRange } from '../../../../../utils.js';
+import { isTrueBoolean, stringToRange } from '../../../../../utils.js';
+import { onGroupMemberDrafted } from './eventListeners.js';
 
 // * MARK:Methods
 
@@ -51,7 +53,6 @@ function getChatMembers() {
  * @param {string} search
  * @param {object} [options]
  * @param {boolean} [options.allowAvatar]
- * @param {boolean} [options.preferMembers]
  * @return {Character|StatUsMaximus.UserCharacter}
  */
 function findCharacter(search, {allowAvatar = true} = {}) {
@@ -894,5 +895,70 @@ export function initialize() {
             </div>
             `,
         })
-    )
+    );
+
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'presenceHideChat',
+            callback(args, character_id) {
+                if (typeof character_id !== 'string') return '';
+
+                try {
+                    const {show} = args;
+                    const characterID = String(character_id);
+                    const showMessages = isTrueBoolean(String(show));
+
+                    if (showMessages) toggleVisibilityAllMessages(true);
+                    if (!characterID || showMessages) return '';
+
+                    const character = findCharacter(characterID);
+
+                    if (!character?.avatar) return '';
+
+                    onGroupMemberDrafted('quiet', '', {overrideId: character.avatar});
+                } catch (error) {
+                    Presence.error(error);
+                } finally {
+                    return '';
+                }
+            },
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'show',
+                    description: 'If <code>true</code> it will unhide messages instead - <code>false</code> by default',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    isRequired: false,
+                    enumList: ENUMS_PROVIDER.boolean,
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'Character name or avatar',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    enumProvider: ENUMS_PROVIDER.entities,
+                }),
+            ],
+            returns: 'void',
+            helpString: `
+            <div>
+                By default, it will hide messages simulating the generation of a chat message. If no character name is provided, <code>{{char}}</code> will be used. If <code>show</code> is set to <code>true</code>, a name won't be required and it will unhide all messages instead. This will not affect the state of messages locked by <code>/presenceLockHiddenMessages</code>.
+            </div>
+            <div>
+                <strong>Example:</strong>
+                <ul>
+                    <li>
+                        <pre><code>/presenceHideChat Bill</code></pre>
+                        <small>All messages were Bill wasn't present are hidden</small>
+                    </li>
+                    <li>
+                        <pre><code>/presenceHideChat show=true</code></pre>
+                        <small>All messages will be unhidden</small>
+                    </li>
+                </ul>
+            </div>
+            `,
+        })
+    );
 }

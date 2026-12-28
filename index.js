@@ -63,6 +63,7 @@ const extensionSettings = extension_settings[extensionName];
 /** @type {ExtensionSettings} */
 const defaultSettings = {
 	enabled: true,
+	hideAutomatically: true,
 	location: 'top',
 	seeLast: true,
 	includeMuted: false,
@@ -723,6 +724,7 @@ async function loadSettingsMenu() {
 
     $(`#${htmlPrefix}-enabled`).on('input', settingsBooleanButton);
 
+    $(`#${htmlPrefix}-hide-automatically`).on('input', settingsBooleanButton);
 	$(`#${htmlPrefix}-location`).on('change', settingsTextButton);
 	$(`#${htmlPrefix}-see-last`).on('input', settingsBooleanButton);
 	$(`#${htmlPrefix}-include-muted`).on('input', settingsBooleanButton);
@@ -735,6 +737,7 @@ async function loadSettingsMenu() {
     log('Settings menu created');
 
     $(`#${htmlPrefix}-enabled`).prop('checked', extensionSettings.enabled).trigger('input');
+    $(`#${htmlPrefix}-hide-automatically`).prop('checked', extensionSettings.hideAutomatically).trigger('input');
     $(`#${htmlPrefix}-location`).val(extensionSettings.location).trigger('change');
     $(`#${htmlPrefix}-see-last`).prop('checked', extensionSettings.seeLast).trigger('input');
     $(`#${htmlPrefix}-include-muted`).prop('checked', extensionSettings.includeMuted).trigger('input');
