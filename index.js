@@ -210,6 +210,7 @@ function isActive() {
 }
 
 /**
+ * Deletes all duplicates on an array, optionally accepts a filter.
  * @param {any[]} array
  * @param {(v: any) => boolean} [filter]
  */
@@ -348,7 +349,7 @@ export async function addPresenceTrackerToMessages(refresh = false) {
  * @param {ChatMessageExtended} message
  * @param {Object} [options]
  * @param {string} [options.avatar] If provided, the avatar of the character for which the message's presence should be checked.
- * @param {string[]} [options.present]
+ * @param {string[]} [options.present] Used when the mode for `options.avatar` is set to `on_group_present` to filter presence by those characters being present as well.
  * @returns {boolean} Whether the message should be unhidden
  */
 function canToggleVisibility(message, {avatar = null, present = []} = {}) {
@@ -361,8 +362,8 @@ function canToggleVisibility(message, {avatar = null, present = []} = {}) {
     if (!avatar || universalPresent)
         return true;
 
-    const charModes = Presence.metadata('char_mode');
-    const presenceMode = charModes[avatar] || 'present';
+    const presenceModeMap = Presence.metadata('char_mode');
+    const presenceMode = presenceModeMap[avatar] || 'present';
 
     if (presenceMode === 'ignore')
         return true;
@@ -373,7 +374,10 @@ function canToggleVisibility(message, {avatar = null, present = []} = {}) {
         return true;
 
     if (presenceMode === 'on_group_present' && avatarPresent)
-        return messPresent.some(p => p !== avatar && present.includes(p));
+        return messPresent.length === 1 || messPresent.some(character =>
+            presenceModeMap[character] !== 'on_group_present' &&
+            present.includes(character)
+        );
 
 	return false;
 }
