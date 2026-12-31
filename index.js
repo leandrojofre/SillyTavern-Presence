@@ -498,7 +498,7 @@ function updateMessagePresence(mesId, member, isPresent) {
 	saveChatDebounced();
 }
 
-function toggleMessagesManuallyHiddenFlag(e) {
+function toggleLockMessageState(e) {
 	const { chat } = context();
 	const $mess = $(e.target).closest('.mes');
 	const mesId = $mess.attr('mesid');
@@ -775,7 +775,7 @@ async function initializeFeatures() {
 
 	$(document).on('mouseup touchend', '#show_more_messages', () => addPresenceTrackerToMessages());
 	$('#rm_group_members').on('click', '.ignore_presence_toggle', togglePresenceTracking);
-	$('#chat').on('click', '.mes_button.mes_hide, .mes_button.mes_unhide', toggleMessagesManuallyHiddenFlag);
+	$('#chat').on('click', '.mes_button.mes_hide, .mes_button.mes_unhide', toggleLockMessageState);
     $('#chat').on('click', '.mes_presence_tracker .presence_icon', toggleMessageIcon);
 }
 

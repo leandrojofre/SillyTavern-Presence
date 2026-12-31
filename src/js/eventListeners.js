@@ -30,7 +30,7 @@ async function onChatChanged({forceUpdate = false} = {}) {
 
 	await addPresenceTrackerToMessages(forceUpdate);
 
-    updateMemberListButton();
+    updateMemberListButtons();
 }
 
 let lastGenType;
@@ -73,7 +73,7 @@ function onNewMessage(mesId) {
     saveChatDebounced();
 }
 
-function updateMemberListButton() {
+function updateMemberListButtons() {
     $('#rm_group_members .group_member').each(function(i, elem) {
         updatePresenceTrackingButton(elem);
     });
@@ -134,12 +134,12 @@ function initialize() {
 
     eventSource.on('groupSelected', async function (...args) {
         log('groupSelected');
-        updateMemberListButton();
+        updateMemberListButtons();
     });
 
     eventSource.on(eventTypes.GROUP_UPDATED, function (...args) {
         log(eventTypes.GROUP_UPDATED, args);
-        updateMemberListButton();
+        updateMemberListButtons();
     });
 
     eventSource.on(eventTypes.CHARACTER_MESSAGE_RENDERED, async function (...args) {
@@ -163,7 +163,7 @@ function initialize() {
         if (extensionSettings.hideAutomatically)
             onGroupMemberDrafted(lastGenType, args[0]);
 
-        updateMemberListButton();
+        updateMemberListButtons();
     });
 
     eventSource.makeLast(eventTypes.MESSAGE_SENT, async function (...args) {
@@ -178,7 +178,7 @@ function initialize() {
 
     eventSource.makeFirst(eventTypes.GROUP_WRAPPER_FINISHED, function (...args) {
         log(eventTypes.GROUP_WRAPPER_FINISHED, args, extensionSettings.hideAutomatically);
-        updateMemberListButton();
+        updateMemberListButtons();
 
         if (extensionSettings.hideAutomatically)
             toggleVisibilityAllMessages(true);
