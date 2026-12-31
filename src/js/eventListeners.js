@@ -87,7 +87,7 @@ function updateMemberListButton() {
  * @returns {void}
  */
 function onGroupMemberDrafted(type, charId, {overrideId = ''} = {}) {
-    log('is_group_generating', is_group_generating)
+    log('is_group_generating', is_group_generating);
 
 	if (!isActive() || !(is_group_generating || overrideId)) return;
 
@@ -137,6 +137,11 @@ function initialize() {
         updateMemberListButton();
     });
 
+    eventSource.on(eventTypes.GROUP_UPDATED, function (...args) {
+        log(eventTypes.GROUP_UPDATED, args);
+        updateMemberListButton();
+    });
+
     eventSource.on(eventTypes.CHARACTER_MESSAGE_RENDERED, async function (...args) {
         log(eventTypes.CHARACTER_MESSAGE_RENDERED, args);
         onChatChanged();
@@ -147,29 +152,18 @@ function initialize() {
         onChatChanged();
     });
 
-    eventSource.on(eventTypes.GROUP_UPDATED, function (...args) {
-        log(eventTypes.GROUP_UPDATED, args);
-        updateMemberListButton();
-    });
-
-    eventSource.makeFirst(eventTypes.GENERATION_AFTER_COMMANDS, async function (...args) {
-        log(eventTypes.GENERATION_AFTER_COMMANDS, args);
-        lastGenType = args[0];
+    eventSource.makeFirst(eventTypes.GROUP_WRAPPER_STARTED, async function (args) {
+        log(eventTypes.GROUP_WRAPPER_STARTED, args);
+        lastGenType = args.type;
     });
 
     eventSource.makeFirst(eventTypes.GROUP_MEMBER_DRAFTED, function (...args) {
-        log(eventTypes.GROUP_MEMBER_DRAFTED, args);
+        log(eventTypes.GROUP_MEMBER_DRAFTED, args, lastGenType, extensionSettings.hideAutomatically);
 
-        if (extensionSettings.hideAutomatically) onGroupMemberDrafted(lastGenType, args[0]);
+        if (extensionSettings.hideAutomatically)
+            onGroupMemberDrafted(lastGenType, args[0]);
 
         updateMemberListButton();
-    });
-
-    eventSource.makeFirst(eventTypes.MESSAGE_RECEIVED, function (...args) {
-        log(eventTypes.MESSAGE_RECEIVED, args);
-        onNewMessage(...args);
-
-        if (extensionSettings.hideAutomatically) toggleVisibilityAllMessages(true);
     });
 
     eventSource.makeLast(eventTypes.MESSAGE_SENT, async function (...args) {
@@ -177,15 +171,17 @@ function initialize() {
         onNewMessage(...args);
     });
 
-    eventSource.makeFirst(eventTypes.GENERATION_STOPPED, function (...args) {
-        log(eventTypes.GENERATION_STOPPED, args);
-
-        if (extensionSettings.hideAutomatically) toggleVisibilityAllMessages(true);
+    eventSource.makeFirst(eventTypes.MESSAGE_RECEIVED, function (...args) {
+        log(eventTypes.MESSAGE_RECEIVED, args);
+        onNewMessage(...args);
     });
 
     eventSource.makeFirst(eventTypes.GROUP_WRAPPER_FINISHED, function (...args) {
-        log(eventTypes.GROUP_WRAPPER_FINISHED, args);
+        log(eventTypes.GROUP_WRAPPER_FINISHED, args, extensionSettings.hideAutomatically);
         updateMemberListButton();
+
+        if (extensionSettings.hideAutomatically)
+            toggleVisibilityAllMessages(true);
     });
 
     const StatUsMaximus = Presence.ext('StatUsMaximus');

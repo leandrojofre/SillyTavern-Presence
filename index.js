@@ -206,7 +206,7 @@ const HTML_TEMPLATES = {
 };
 
 function isActive() {
-	return context().groupId != null && extensionSettings.enabled;
+	return context()?.groupId && extensionSettings.enabled;
 }
 
 /**
