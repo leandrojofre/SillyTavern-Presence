@@ -33,7 +33,7 @@ async function onChatChanged({forceUpdate = false} = {}) {
     updateMemberListButtons();
 }
 
-let lastGenType;
+let lastGenType, messagesToggled = false;
 
 function onNewMessage(mesId) {
     if (!isActive()) return;
@@ -152,9 +152,25 @@ function initialize() {
         onChatChanged();
     });
 
+    eventSource.makeLast(eventTypes.MESSAGE_SENT, async function (...args) {
+        log(eventTypes.MESSAGE_SENT, args);
+        onNewMessage(...args);
+    });
+
+    eventSource.makeFirst(eventTypes.MESSAGE_RECEIVED, function (...args) {
+        log(eventTypes.MESSAGE_RECEIVED, args);
+        onNewMessage(...args);
+
+        if (extensionSettings.hideAutomatically) {
+            messagesToggled = true;
+            toggleVisibilityAllMessages(true);
+        }
+    });
+
     eventSource.makeFirst(eventTypes.GROUP_WRAPPER_STARTED, async function (args) {
         log(eventTypes.GROUP_WRAPPER_STARTED, args);
         lastGenType = args.type;
+        messagesToggled = false;
     });
 
     eventSource.makeFirst(eventTypes.GROUP_MEMBER_DRAFTED, function (...args) {
@@ -166,21 +182,11 @@ function initialize() {
         updateMemberListButtons();
     });
 
-    eventSource.makeLast(eventTypes.MESSAGE_SENT, async function (...args) {
-        log(eventTypes.MESSAGE_SENT, args);
-        onNewMessage(...args);
-    });
-
-    eventSource.makeFirst(eventTypes.MESSAGE_RECEIVED, function (...args) {
-        log(eventTypes.MESSAGE_RECEIVED, args);
-        onNewMessage(...args);
-    });
-
     eventSource.makeFirst(eventTypes.GROUP_WRAPPER_FINISHED, function (...args) {
         log(eventTypes.GROUP_WRAPPER_FINISHED, args, extensionSettings.hideAutomatically);
         updateMemberListButtons();
 
-        if (extensionSettings.hideAutomatically)
+        if (extensionSettings.hideAutomatically && !messagesToggled)
             toggleVisibilityAllMessages(true);
     });
 
