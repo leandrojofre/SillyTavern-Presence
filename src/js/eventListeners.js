@@ -30,10 +30,10 @@ async function onChatChanged({forceUpdate = false} = {}) {
 
 	await addPresenceTrackerToMessages(forceUpdate);
 
-    updateMemberListButton();
+    updateMemberListButtons();
 }
 
-let lastGenType;
+let lastGenType, messagesToggled = false;
 
 function onNewMessage(mesId) {
     if (!isActive()) return;
@@ -73,7 +73,7 @@ function onNewMessage(mesId) {
     saveChatDebounced();
 }
 
-function updateMemberListButton() {
+function updateMemberListButtons() {
     $('#rm_group_members .group_member').each(function(i, elem) {
         updatePresenceTrackingButton(elem);
     });
@@ -87,7 +87,7 @@ function updateMemberListButton() {
  * @returns {void}
  */
 function onGroupMemberDrafted(type, charId, {overrideId = ''} = {}) {
-    log('is_group_generating', is_group_generating)
+    log('is_group_generating', is_group_generating);
 
 	if (!isActive() || !(is_group_generating || overrideId)) return;
 
@@ -134,7 +134,12 @@ function initialize() {
 
     eventSource.on('groupSelected', async function (...args) {
         log('groupSelected');
-        updateMemberListButton();
+        updateMemberListButtons();
+    });
+
+    eventSource.on(eventTypes.GROUP_UPDATED, function (...args) {
+        log(eventTypes.GROUP_UPDATED, args);
+        updateMemberListButtons();
     });
 
     eventSource.on(eventTypes.CHARACTER_MESSAGE_RENDERED, async function (...args) {
@@ -147,45 +152,42 @@ function initialize() {
         onChatChanged();
     });
 
-    eventSource.on(eventTypes.GROUP_UPDATED, function (...args) {
-        log(eventTypes.GROUP_UPDATED, args);
-        updateMemberListButton();
-    });
-
-    eventSource.makeFirst(eventTypes.GENERATION_AFTER_COMMANDS, async function (...args) {
-        log(eventTypes.GENERATION_AFTER_COMMANDS, args);
-        lastGenType = args[0];
-    });
-
-    eventSource.makeFirst(eventTypes.GROUP_MEMBER_DRAFTED, function (...args) {
-        log(eventTypes.GROUP_MEMBER_DRAFTED, args);
-
-        if (extensionSettings.hideAutomatically) onGroupMemberDrafted(lastGenType, args[0]);
-
-        updateMemberListButton();
+    eventSource.makeLast(eventTypes.MESSAGE_SENT, async function (...args) {
+        log(eventTypes.MESSAGE_SENT, args);
+        onNewMessage(...args);
     });
 
     eventSource.makeFirst(eventTypes.MESSAGE_RECEIVED, function (...args) {
         log(eventTypes.MESSAGE_RECEIVED, args);
         onNewMessage(...args);
 
-        if (extensionSettings.hideAutomatically) toggleVisibilityAllMessages(true);
+        if (extensionSettings.hideAutomatically) {
+            messagesToggled = true;
+            toggleVisibilityAllMessages(true);
+        }
     });
 
-    eventSource.makeLast(eventTypes.MESSAGE_SENT, async function (...args) {
-        log(eventTypes.MESSAGE_SENT, args);
-        onNewMessage(...args);
+    eventSource.makeFirst(eventTypes.GROUP_WRAPPER_STARTED, async function (args) {
+        log(eventTypes.GROUP_WRAPPER_STARTED, args);
+        lastGenType = args.type;
+        messagesToggled = false;
     });
 
-    eventSource.makeFirst(eventTypes.GENERATION_STOPPED, function (...args) {
-        log(eventTypes.GENERATION_STOPPED, args);
+    eventSource.makeFirst(eventTypes.GROUP_MEMBER_DRAFTED, function (...args) {
+        log(eventTypes.GROUP_MEMBER_DRAFTED, args, lastGenType, extensionSettings.hideAutomatically);
 
-        if (extensionSettings.hideAutomatically) toggleVisibilityAllMessages(true);
+        if (extensionSettings.hideAutomatically)
+            onGroupMemberDrafted(lastGenType, args[0]);
+
+        updateMemberListButtons();
     });
 
     eventSource.makeFirst(eventTypes.GROUP_WRAPPER_FINISHED, function (...args) {
-        log(eventTypes.GROUP_WRAPPER_FINISHED, args);
-        updateMemberListButton();
+        log(eventTypes.GROUP_WRAPPER_FINISHED, args, extensionSettings.hideAutomatically);
+        updateMemberListButtons();
+
+        if (extensionSettings.hideAutomatically && !messagesToggled)
+            toggleVisibilityAllMessages(true);
     });
 
     const StatUsMaximus = Presence.ext('StatUsMaximus');
